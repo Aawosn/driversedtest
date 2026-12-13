@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Driver's Ed Mega Quiz</title>
+<style>
+:root{--bg:#eef1f4;--card:#fff;--ink:#17202a;--mute:#5d6b7a;--line:#d9dfe6;--road:#1f242b;--yel:#ffc928;--grn:#0b6b47;--ok:#14804a;--okbg:#e3f5ea;--no:#b3261e;--nobg:#fdeceb}
+[data-theme=dark]{--bg:#111418;--card:#1b2027;--ink:#eef2f6;--mute:#9aa7b5;--line:#313a45;--road:#07090b;--grn:#2fae7a;--ok:#54d392;--okbg:#123524;--no:#ff8a80;--nobg:#3d1a19}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{background:var(--road);color:#fff;padding:50px 16px 0;text-align:center;position:relative}
+h1{margin:0;font-size:clamp(1.6rem,5vw,2.4rem);letter-spacing:-.02em}
+h1 span{color:var(--yel)}
+header p{margin:4px 0 18px;color:#b9c2cc}
+.lane{height:6px;background:repeating-linear-gradient(90deg,var(--yel) 0 34px,transparent 34px 60px)}
+#theme{position:absolute;top:12px;right:12px;background:none;border:1px solid #556;color:#fff;border-radius:8px;padding:4px 10px;cursor:pointer}
+main{max-width:760px;margin:0 auto;padding:20px 14px 60px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;margin-bottom:16px;box-shadow:0 6px 20px rgba(0,0,0,.05)}
+h2{margin:0 0 12px;font-size:1.05rem}
+button{font:inherit;color:inherit}
+.mods{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
+.chip{border:2px solid var(--line);background:var(--card);border-radius:12px;padding:10px 12px;text-align:left;cursor:pointer}
+.chip[aria-pressed=true]{border-color:var(--grn);background:var(--okbg)}
+.chip b{display:block}.chip small{color:var(--mute)}
+.seg{display:flex;flex-wrap:wrap;gap:8px}
+.seg .chip{flex:1;min-width:110px;text-align:center}
+.btn{background:var(--grn);color:#fff;border:0;border-radius:12px;padding:12px 20px;font-weight:700;cursor:pointer}
+.btn.alt{background:transparent;color:var(--ink);border:2px solid var(--line)}
+.btn:disabled{opacity:.4;cursor:default}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.bar{height:10px;background:var(--line);border-radius:9px;overflow:hidden;margin:8px 0 16px}
+.bar i{display:block;height:100%;background:var(--yel);transition:width .25s}
+.meta{display:flex;justify-content:space-between;color:var(--mute);font-size:.9rem;gap:8px}
+.q{font-size:1.25rem;font-weight:700;margin:6px 0 16px}
+.pic{display:flex;justify-content:center;margin:0 0 14px}
+.opt{display:flex;gap:12px;width:100%;text-align:left;background:var(--card);border:2px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:8px;cursor:pointer}
+.opt:hover:not(:disabled){border-color:var(--grn)}
+.opt kbd{font:700 .85rem system-ui;color:var(--mute)}
+.opt:disabled{cursor:default}
+.opt.right{border-color:var(--ok);background:var(--okbg)}
+.opt.wrong{border-color:var(--no);background:var(--nobg)}
+.fb{border-radius:12px;padding:12px 14px;margin:8px 0 14px}
+.fb.y{background:var(--okbg)}.fb.n{background:var(--nobg)}
+.flash{min-height:230px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;cursor:pointer;width:100%}
+.flash .ans{font-size:1.4rem;font-weight:800;color:var(--grn)}
+.score{font-size:3.4rem;font-weight:800;text-align:center;margin:0}
+.miss{border-top:1px solid var(--line);padding:10px 0}
+</style>
+</head>
+<body>
+<header>
+<button id="theme" aria-label="Toggle dark mode">◐</button>
+<h1>🚗 Driver's Ed <span>Mega Quiz</span></h1>
+<p>Virginia study guides, Modules 1–11</p>
+<div class="lane"></div>
+</header>
+<main id="app"></main>
+<script>
+const MODS={1:"Licensing, Laws & Signs",3:"Vision & Space Management",4:"Vehicle Control & Parking",5:"Turns, Highways & Intersections",6:"Sharing the Road & Conditions",8:"Maintenance & Emergencies",9:"Vehicle Technology",10:"Alcohol & Drugs",11:"Aggression, Fatigue & Distraction"};
+/* Each line: question|correct|wrong|wrong|wrong. Lines starting with @name| show a picture. */
+const BANK={
+1:`Minimum age for a Virginia driver's license?|16 years and 3 months|16 years exactly|15 years and 6 months|17 years
+How long must you hold a learner's permit before getting your license?|At least 9 months|At least 6 months|At least 3 months|At least 12 months
+Minimum age for a learner's permit?|15 years and 6 months|15 years exactly|16 years|15 years and 3 months
+Score needed on the road signs test?|100%|80%|90%|70%
+Score needed on the general knowledge test?|At least 80%|100%|At least 70%|At least 90%
+With a learner's permit, when may you NOT drive?|Midnight to 4 a.m.|11 p.m. to 5 a.m.|10 p.m. to 6 a.m.|1 a.m. to 5 a.m.
+Under 18, how many passengers under 21 (non-family) may you carry?|1|0|2|3
+A supervising driver who is NOT immediate family must be at least...|21 years old|18 years old|19 years old|25 years old
+A supervising driver who IS immediate family must be at least...|18 years old|21 years old|17 years old|25 years old
+First demerit violation for a driver under 20 leads to...|A mandatory driver improvement class|A warning letter only|A one-year revocation|Retaking the road test
+BAC that triggers suspension for a driver 21 or older?|0.08 or higher|0.02 or higher|0.10 or higher|0.05 or higher
+BAC that triggers suspension for a driver under 21?|0.02 or higher|0.08 or higher|0.05 or higher|0.10 or higher
+Refusing a sobriety test means a suspension of at least...|7 days|24 hours|3 days|90 days
+How many hours of supervised driving practice must you log?|45 hours, 15 after sunset|40 hours, 10 after sunset|50 hours, 15 after sunset|45 hours, 10 after sunset
+Which law makes drivers under 21 lose driving privileges at BAC 0.02+?|Zero Tolerance Law|Implied Consent Law|Move-Over Law|Graduated Licensing Law
+Which law says you must submit to an alcohol/drug test if stopped?|Implied Consent Law|Zero Tolerance Law|Move-Over Law|Open Container Law
+What symbol on a license shows you are an organ donor?|A heart|A star|A circle|A cross
+The first license of a driver under 21 is...|Vertical|Horizontal|Red|Paper only
+@flashY|What does this flashing light mean?|Proceed with caution|Stop, then go|Prepare for a protected turn|The light is broken, so stop
+@steadyY|What does a steady yellow light mean?|The light is changing, prepare to stop|Proceed without slowing|Yield to the right|Speed up to clear it
+@arrowG|What does a green arrow mean?|Protected turn in the arrow's direction|Turn only after stopping|Yield to oncoming traffic first|One-way street ahead
+@yellowline|What do yellow center lines separate?|Traffic moving in opposite directions|Traffic moving the same direction|Bike and bus lanes|Parking and travel lanes
+@whiteline|What do white lane lines separate?|Traffic moving in the same direction|Traffic moving in opposite directions|Two-way turn lanes|Road and sidewalk
+Broken center lines mean...|Passing is permitted if safe|No passing|HOV lane|Lane is closing
+Solid center lines mean...|No passing allowed|Passing permitted if safe|Passing for trucks only|Merge ahead
+@diamondlane|What does this pavement symbol mark?|HOV or restricted lane|Railroad crossing ahead|School zone|Yield ahead
+Which sign colors are guide signs?|Green, blue, brown|Red, black, white|Yellow, orange, pink|Orange only
+Which sign colors are regulatory signs?|Red, black, white|Green, blue, brown|Yellow and orange|Pink and fluorescent yellow
+What do yellow signs mainly tell you?|A warning|A regulation|A service ahead|A recreation area
+What color are construction signs?|Orange|Pink|Yellow|Blue
+What color are incident management signs?|Pink|Orange|Red|Brown
+@oct|What sign has this shape?|Stop|Yield|Warning|Railroad crossing
+@yield|What sign has this shape?|Yield|Stop|School zone|No passing
+@diamond|What type of sign has this shape?|Warning|Regulatory|Guide|Service
+@rr|This round sign warns of...|A railroad crossing|A roundabout|A school crossing|A dead end
+What color is a school crossing sign?|Fluorescent Optic Yellow|Brown|Blue|White
+@brown|A brown sign points to...|Parks, recreation, cultural interest|Motorist services|Construction|Incidents
+@blue|A blue sign points to...|Motorist services like gas, food, lodging|Parks|Warnings|Restrictions
+What do red signs mean?|Stop or prohibition|Caution|Services|Distance information
+Which dashboard warning is for engine lubrication?|Low oil pressure light|Battery light|TPMS light|Low fuel light
+A battery-shaped dashboard light warns of a problem with the...|Battery or alternator|Engine oil|Cooling system|Brakes
+TPMS stands for...|Tire Pressure Monitoring System|Transmission Power Management System|Traffic Pattern Monitoring Sensor|Tire Performance Measuring Scale
+Setting mirrors correctly helps you...|Eliminate blind spots and reduce glare|See your own back wheels only|Look straight back only|Avoid head checks forever
+How far should your chest be from the steering wheel?|At least 10 inches|4 inches|6 inches|24 inches
+To set the LEFT side mirror, you should lean...|Against the left window|Toward the center console|Forward over the wheel|Back into the headrest
+Where does your right heel go?|On the floor between the accelerator and brake|On the dead pedal|Under the brake only|Raised off the floor
+Where does your left foot go?|On the dead pedal|On the brake|On the accelerator|Under the seat
+After getting in the car, you should...|Lock your doors and buckle your seat belt|Turn on the radio|Check your phone|Shift into drive`,
+3:`What does SEEIT stand for?|Search, Evaluate, Execute In Time|Scan, Estimate, Exit, Identify, Turn|Stop, Examine, Enter, Inspect, Travel|See, Expect, Evade, Ignore, Turn
+Checking mirrors and scanning ahead is which SEEIT step?|Search|Evaluate|Execute|In Time
+Deciding to steer around a hazard is which SEEIT step?|Evaluate|Search|Execute|In Time
+Applying the brakes to avoid a collision is which SEEIT step?|Execute|Search|Evaluate|In Time
+"Respond early enough to avoid conflicts" describes...|In Time|Search|Evaluate|Execute
+Which vision helps you read signs and see details?|Focal vision|Peripheral vision|Paracentral vision|Night vision
+Which vision detects motion and light without moving your head?|Peripheral vision|Focal vision|Paracentral vision|Depth vision
+Which vision helps judge depth and vehicle position?|Paracentral vision|Focal vision|Peripheral vision|Tunnel vision
+Which vision establishes your line of sight?|Focal vision|Peripheral vision|Paracentral vision|Field of vision
+Field of vision is about...|180 degrees|90 degrees|270 degrees|45 degrees
+Nearsightedness means...|Nearby objects are clearer than distant ones|Distant objects are clearer than nearby ones|You can't see colors|You have no side vision
+Ability to judge distances (needs both eyes working together)?|Depth perception|Perception|Peripheral vision|Visual lead
+Ability to distinguish the shape and color of objects?|Vision|Perception|Depth perception|Line of sight
+How the brain interprets information from the senses?|Perception|Vision|Depth perception|Searching
+Which is NOT listed as a way to improve your view?|Wearing sunglasses at night|Cleaning windows|Removing blocking objects|Keeping wipers working
+As speed increases...|Peripheral vision decreases|Peripheral vision widens|Stopping distance shrinks|Depth perception doubles
+High speed can cause...|Tunnel vision|Nearsightedness|Color blindness|Wider field of vision
+How far ahead should you look for information and hazards?|20–30 seconds|2–4 seconds|5–10 seconds|60 seconds
+The visible path from your vehicle to the target area is your...|Line of sight|Path of travel|Visual lead|Field of vision
+The area between your vehicle and your target area is your...|Path of travel|Line of sight|Visual lead|Open zone
+The distance you can see ahead is your...|Visual lead|Following distance|Stopping distance|Path of travel
+A zone with no hills, curves, or blocked views is...|Open|Closed|Changing|Restricted
+A zone where your view or path is restricted is...|Closed|Open|Changing|Target
+An area going from open to closed (or back) is a...|Changing zone|Closed zone|Open zone|Transition lane
+Under 35 mph, what following distance is generally effective?|2 seconds|1 second|6 seconds|10 seconds
+Which is a reason to INCREASE following distance?|Someone is tailgating you|The road is dry and clear|You have an open line of sight|You are an expert driver
+To reduce glare from oncoming headlights, look toward...|The right edge line|The center line|The oncoming headlights|Your dashboard
+The possibility a choice could lead to an undesirable outcome is...|Risk|Perception|Hazard zone|Reaction`,
+4:`The area around the vehicle you can't see from the driver's seat?|Vehicle footprint|Line of sight|Path of travel|Field of vision
+Lane Position 1 is the...|Center of the lane|Left side of the lane|Right side of the lane|Shoulder
+Lane Position 2 is used mainly for...|Left turns|Right turns|Parking|Driving on hills
+Module 4: which lane position is best for a right turn?|Lane Position 3|Lane Position 1|Lane Position 2|Lane Position 4
+Front-to-back weight transfer during braking or acceleration?|Pitch|Roll|Yaw|Skid
+Side-to-side movement from too much steering input?|Roll|Pitch|Yaw|Skid
+Rotational, fish-tail movement of the back end?|Yaw|Roll|Pitch|Lift
+Loss of traction is called a...|Skid|Pitch|Roll|Stall
+A vehicle with a lower center of gravity is...|Less likely to roll over|More likely to roll over|Slower to brake|Unable to skid
+Which steering is used when backing up?|One-hand steering|Hand-over-hand only|Push-pull|Hands at 10 and 2
+Recommended steering method?|Push-pull|Crossed arms|Palming|One finger
+Hand position that reduces fatigue and airbag injuries?|8 and 4|12 and 6|11 and 1|12 and 3
+Parallel parking start point: line up your...|Rear bumper with the other car's rear bumper|Front bumper with their front bumper|Mirror with their trunk|Rear wheel with their headlight
+Perpendicular parking reference point?|Side mirror even with the parking line|Front bumper on the line|Rear bumper on the line|Headrest past two cars
+Parking downhill, turn your wheels...|Right, toward the curb|Left, away from the curb|Straight ahead|Either way
+What does ABS prevent?|Wheel lock-up|Engine stalls|Tire blowouts|Hydroplaning
+What happens when ABS activates?|The brake pedal vibrates, which is normal|The engine shuts off|The pedal drops and the brakes fail|The car pulls hard right
+How should you brake with ABS?|Firm, steady pressure|Pump rapidly|Tap lightly|Use the parking brake
+During hard braking, ABS helps you...|Keep steering control|Stop by locking the wheels|Speed up safely|Avoid all skids
+Stopping distance is made of...|Perception, reaction, and braking distance|Following, braking, and parking distance|Speed, weight, and traction only|Signal, brake, and stop distance
+A 3-point turn is used when...|You can't drive around the block or make a U-turn|You're on an expressway|You want the safest turnabout|You're at a roundabout
+Which turnabout is the most dangerous?|3-point turn|2-point turn|Driving around the block|Turning at a roundabout
+A turnabout that uses a driveway is a...|Two-point turn|Three-point turn|U-turn|K-turn
+No parking within how many feet of an intersection?|20|15|50|10
+No parking within how many feet of a fire hydrant?|15|20|50|5
+No parking within how many feet of a railroad crossing?|50|15|20|100`,
+5:`Correct mirror and blind spot check order?|Rearview → side mirror → over the shoulder|Over the shoulder → rearview → side|Side mirror → go → rearview|Rearview → over the shoulder → side
+Correct lane change process?|Signal, mirrors, shoulder check, go|Go, signal, mirrors|Mirrors, go, signal|Shoulder check, go, signal
+If you miss your exit, you should...|Go to the next exit and turn around safely|Back up on the shoulder|Cross the median|Stop and reverse in your lane
+A weave lane is used for...|Both entering and exiting an expressway|Passing only|Emergency stops|Buses only
+Which interstate routes travel around the city and return to the parent route?|Even-numbered routes|Odd-numbered routes|Routes ending in zero|Routes ending in five
+Even-numbered interstates travel...|East/West|North/South|In circles|Diagonally only
+Where is passing or changing lanes illegal?|Railroad crossings, intersections, hills and curves|Any straight road|Any multilane road|Only at night
+When may you pass on the right?|The car ahead is turning left and there's a clear lane|Whenever traffic is slow|On the shoulder|Never, under any condition
+If someone is passing you, you should...|Maintain your speed|Speed up|Brake hard|Move left
+You should enter an expressway at...|The same speed as traffic|Half the speed of traffic|A full stop|10 mph over traffic
+A red X over a lane means...|Travel in that lane is prohibited|Exit ahead|HOV only|Slow down but stay
+Which is NOT part of an expressway entrance?|Weigh station|Entrance ramp|Acceleration lane|Merge area
+A diamond marks which lane?|HOV|Weave|Acceleration|Turn
+When should you accelerate on a curve?|After the apex|Before entering the curve|At the sharpest point while braking|Never
+Which takes more time?|A left turn|A right turn|They're identical|Neither needs time
+While turning right, look at...|A target in your path of travel|Your steering wheel|The curb beside you only|Your phone mount
+You must turn into the...|First open lane|Farthest lane|Any lane you like|Shoulder
+Turning left on a green light (no arrow), you must...|Yield to oncoming traffic|Take the right-of-way|Stop and wait for red|Honk first
+Most intersection crashes are due to...|Poor searching, misjudging risk, bad habits|Bad weather only|Vehicle defects|Too many signs
+If traffic lights are out, you should...|Use right-of-way rules and proceed with caution|Speed through|Follow the car ahead|Turn around
+Entering a roundabout, you must yield to...|Vehicles already in the circle|Vehicles entering after you|No one|Only trucks
+Compared with intersections, roundabouts have...|Lower crash and fatality rates|Higher fatality rates|The same rates|No crashes at all
+Module 5: begin a right turn in which lane position?|Lane position 1|Lane position 2|Lane position 3|Lane position 4
+Recommended lane position approaching a hill?|Lane position 3|Lane position 1|Lane position 2|Straddle the center
+On a curve, focus...|Beyond the turn on your target point|On the hood|On the mirror|On the center line at your bumper
+"First car rule" means...|The first to arrive has the right-of-way|The biggest car goes first|The car on the left goes first|The fastest goes first
+Two cars arrive at the same time. Who yields?|The car on the left|The car on the right|Both reverse|The smaller car
+Signal before a turn at least...|3–4 seconds or 100 feet|1 second or 10 feet|10 seconds or 1 mile|After you start turning`,
+6:`Near bicyclists, you should NOT...|Use your horn close to them|Give extra room|Slow down|Watch for turns
+Following a motorcycle, you should...|Allow more space|Follow closer|Use high beams|Honk
+Bicyclists must follow...|The same right-of-way laws as motorists|No traffic laws|Pedestrian laws only|Only bike path rules
+Virginia's legal minimum space when passing a bicyclist?|3 feet|1 foot|5 feet|10 feet
+Recommended space when passing a bicyclist?|5 feet|2 feet|3 feet|15 feet
+A school zone can also be a...|Playground|Work zone only|Passing zone|Truck route
+A school bus has flashing red lights and an extended stop sign. You must stop unless...|You're on the other side of a median|You're behind it|You're in a hurry|No children are visible
+Must you stop for a bus unloading children if its signals are not on?|True|False
+In work zones you should...|Be patient, turn on headlights, avoid lane changes|Speed to get through|Change lanes often|Use high beams
+The work zone area where lanes narrow or merge is the...|Transition area|Buffer zone|Termination area|Weave lane
+Behind a snowplow you should...|Increase distance and not pass|Pass quickly on the right|Follow closely|Honk to get by
+Never follow an emergency vehicle closer than...|500 feet|100 feet|200 feet|50 feet
+Is it acceptable to pass a funeral procession?|No|Yes, on the left|Yes, on the right|Yes, if you honk
+Which headlights help spot animals and road edges at night?|High beams|Low beams|Parking lights|Hazards
+A collision with an animal is unavoidable. You should...|Not swerve|Swerve hard left|Swerve off the road|Close your eyes and accelerate
+At a railroad crossing you must never...|Stop on the tracks|Look both ways|Slow down|Yield
+What do you do at a crossbuck?|Yield|Speed up|Park|Make a U-turn
+When passing a truck, move back in front when you...|See its entire front in your rearview mirror|See its side in your mirror|Hear its horn|Are one foot ahead
+A truck's largest No-Zone is on the...|Right side|Left side|Front only|Roof
+If you can't see a truck driver's face in their mirror...|They can't see you|They can see you|You should pass on the right|Their mirror is broken
+A truck going 55 mph needs about how far to stop?|335 feet|100 feet|180 feet|1,000 feet
+Escape routes on steep downgrades are for...|Large vehicles|Bicycles|Pedestrians|Mopeds
+@smv|What does this orange triangle mark?|A slow-moving vehicle|A wide load|A work zone ahead|A school bus
+A mobile home in transport displays which sign?|Wide Load|Slow Moving|Oversize Height|Student Driver
+Which law makes you slow down or move over for vehicles on the roadside?|Move-Over Law|Implied Consent|Zero Tolerance|First Car Rule
+A tractor trailer turning right may first...|Swing left|Back up|Stop in the left lane forever|Turn from the shoulder
+Signs of traction loss can be noticed how?|You can feel, hear, or see it|Only by a dashboard light|You can't notice it|Only after a crash
+The vehicle goes straight even though you're steering. This is...|Understeer|Oversteer|Pitch|Hydroplaning
+Which can cause traction loss?|Wet leaves, loose gravel, hydroplaning|Dry clean pavement|A full gas tank|Clean tires
+Which lights should you use in fog?|Low beams|High beams|No lights|Hazards only
+Virginia requires headlights...|Sunset to sunrise, in bad weather, and with wipers on|Only after midnight|Only on highways|Only when it snows
+"Overdriving your headlights" means...|You can't stop within the lit distance|Using high beams too long|Driving with one headlight|Your lights are aimed too high
+Dirty headlights can reduce vision by up to...|90%|10%|25%|50%
+When should you avoid high beams?|With oncoming traffic, fog, or rain|On empty rural roads|When watching for deer|Never
+In bad weather you should...|Reduce speed and increase space|Speed up|Follow closely|Use cruise control
+A road is most slippery...|When rain first begins|Hours into a heavy rain|After it dries|At noon in summer
+Cold weather checks include...|Battery, wipers, tire tread|Radio, seats, horn|Paint and wax|Floor mats
+A film of water between tires and road is...|Hydroplaning|Understeering|Yaw|Glare
+What helps defog windows?|The air conditioner|Turning off the fan|High beams|Closing all vents with heat off
+Vehicles can float in about how much water?|2 feet|6 inches|5 feet|10 feet
+Running off the road, you should...|Avoid braking and return two wheels at a time|Brake hard and jerk back|Accelerate sharply|Let go of the wheel
+Run-off-road crashes are often due to...|Distraction, drowsiness, inattention|Good weather|Low beams|Seat belts
+The best way to reduce night glare?|Clean the windshield|Wear sunglasses|Flash your high beams|Stare at oncoming lights
+In evasive steering you should...|Counter-steer immediately|Hold the wheel fully turned|Let go|Turn more than 180°
+The two main skid types?|Understeering and oversteering|Pitch and roll|Braking and parking|Front and side
+If blinded by headlights, reduce speed and look right.|True|False
+Wet leaves or gravel do NOT cause traction loss.|False|True`,
+8:`Where do you find when to perform maintenance?|Owner's manual|Gas pump|Registration card|Driver's license
+The minimum service required to keep your warranty valid is called...|Required service|Optional service|Severe service|Emergency service
+How should you dispose of car fluids?|Never in the sewer, yard, or drain|Pour down the storm drain|Bury them in the yard|Flush them
+Engine overheating: what should you do?|Turn on the heater and pull over ASAP|Turn on the AC and keep going|Open the radiator cap|Drive faster to cool it
+Why not open the radiator cap when overheated?|It's extremely hot and can burn you|It voids your license|The battery will die|Oil will drain
+A SOLID check engine light means...|A possible issue|Immediate fire|Low fuel only|All is well
+A BLINKING check engine light means...|Serious issue, see a mechanic immediately|Minor issue, wait a month|Tire pressure is low|Time to wash the car
+When jumpstarting, the red cable goes to...|Positive|Negative|The radiator|The fuel cap
+When jumpstarting, the black cable connects to the...|Negative post|Positive post|Red clamp|Spark plug
+How should jumper cables be removed?|In reverse order of connecting|In any order|Both at once|Red clamps together first
+After connecting cables, wait at least...|One minute before starting|One hour|No time|One second
+Your car is on fire. You should...|Get out, move 100 feet away, call 911|Open the hood and pour water|Drive to a fire station|Stay inside with windows up
+If the engine stalls while moving...|You can still steer, but it takes much more effort|Steering locks completely|Brakes apply themselves|Nothing changes
+If your brakes fail, first...|Pump the brake pedal|Turn off the engine at speed|Jump out|Accelerate
+If brakes still fail, you may need to...|Aim for a soft target|Aim for a wall|Cross into oncoming traffic|Close your eyes
+In a tire blowout the vehicle may pull...|Toward the blowout|Away from the blowout|Straight up|Nowhere
+During a blowout you should NOT...|Brake suddenly|Stay calm|Hold the wheel|Steer safely
+Penny test: tread is good if...|Part of Lincoln's head is covered|The whole penny disappears|All of Lincoln's head shows|The penny falls out
+To save brake wear and tear...|Increase following distance|Ride the brake|Tailgate|Brake late
+A failed inspection gets a rejection sticker valid for...|15 days|30 days|60 days|5 days
+Motor oil keeps the engine...|Clean, cool, and lubricated|Charged and lit|Dry and hot|Inflated
+Virginia registration requires...|An annual safety inspection|A new road test yearly|A new permit|Snow tires
+The inspection sticker goes on the...|Front windshield|Rear bumper|Driver's window|License plate`,
+9:`Which warns drivers of pedestrians in crosswalks?|Pedestrian detection|V2I|Backup camera|TPMS
+V2I technology communicates with...|Traffic signals and road systems|Only other phones|Your insurance company|Satellite radio
+Which alerts you about hazards from other vehicles?|Inter-vehicle hazard warning|Parking assist|Crumple zones|Voice controls
+A benefit of self-driving cars?|Mobility for people with medical conditions or disabilities|No cost|No hacking risk|Instantly available in every car
+Which is a concern about advanced vehicle tech?|Remote hacking|Better mobility|Fewer crashes|Better traction
+Which alerts distracted or drowsy drivers?|Rumble strips|Breakaway supports|Speed bumps|Guard rails
+What reduces speed in neighborhoods?|Speed bumps (traffic calming)|Acceleration lanes|HOV lanes|Breakaway posts
+What reduces crashes during turns?|Protected turn lanes|Weave lanes|Shoulders|Variable message signs
+Which signs show road conditions, weather, and construction updates?|Variable message signs|Stop signs|Crossbucks|Brown signs
+High-friction surface treatments...|Increase traction where braking is heavy|Make roads smoother for speed|Melt snow|Reduce noise only
+What absorbs crash energy to protect occupants?|Crumple zones and side impact panels|Adaptive headlights|Backup camera|TPMS
+Improved door latches...|Stay closed in severe crashes|Open automatically on impact|Lock out rescuers on purpose|Prevent skids
+Which is an ACTIVE safety feature?|ESC|Airbags|Seatbelts|Crumple zones
+Which is a PASSIVE safety feature?|Airbags|ABS|ESC|Lane departure warning
+APIA combines...|Active and passive safety features|Alcohol and drug tests|Parking and backup cameras|Two airbags
+TPMS alerts you if tires are...|Underinflated or overinflated|Bald only|Out of balance|The wrong brand
+Which improves traction in bad weather?|All-wheel drive|Cruise control|Voice controls|Backup camera
+ABS lets you...|Steer while braking to avoid hazards|Brake without pressing|Never skid on ice|Lock the wheels
+Which improves visibility around curves and hills?|Adaptive headlights|Fog lights off|Rear defroster|Parking assist
+ESC prevents...|Sliding, fishtailing, spinning|Flat tires|Engine overheating|Dead batteries
+Which is a type of airbag?|Curtain|Bumper|Trunk|Exhaust
+Alerts if you drift into another lane?|Lane departure warning|Blind spot warning|Forward collision warning|Parking assist
+Warns of hazards you can't see beside you?|Blind spot warning|Backup camera|Lane departure warning|Drowsiness warning
+Warns of hazards ahead?|Forward collision warning|Backup camera|Parking assist|Blind spot warning
+Stops the vehicle in an emergency?|Automatic emergency braking|Parking assist|Voice control|Drowsiness warning
+Shows what's behind the vehicle?|Backup camera|Blind spot warning|Adaptive headlights|V2I
+Helps regulate vehicle speed?|Intelligent Speed Adaptation|ESC|APIA|Thorax airbag
+Technology that acts without driver input is...|Mitigating technology|Manual technology|Passive signage|Voice activation`,
+10:`BAC measures...|How much alcohol is in the bloodstream|Breath speed|Number of drinks bought|Liver size
+Driving ability is affected after...|Just one drink|Three drinks|Five drinks|Only when legally drunk
+One of the first things affected by alcohol?|The liver|The knees|Hearing only|Hair
+Alcohol is a...|Depressant|Stimulant|Vitamin|Steroid
+Which affects how fast alcohol is absorbed?|Drink size, time spent drinking, body weight|Car color|Shoe size|Music volume
+Alcohol affects managing space around the car mainly through...|Vision|Smell|Taste|Hair growth
+What has the greatest effect on lowering BAC?|Time|Coffee|Cold shower|Food afterward
+Which is a sign of alcohol poisoning?|Vomiting, slow breathing, can't be awakened (all)|Only a headache|Only thirst|Only laughing
+Alcohol poisoning is...|A medical emergency|Fixed by sleeping it off|Fixed by coffee|Harmless
+Which may signal an impaired driver?|Weaving, straddling lines, stopping for no reason|Signaling early|Keeping steady speed|Stopping at red lights
+By driving in Virginia you agree to a chemical test if suspected of DUI. This is...|Implied consent|Zero tolerance|Move-over|Due process
+For which ages is driving under the influence illegal?|All ages|Under 21 only|Under 18 only|Over 21 only
+Drivers 21+ are legally intoxicated at BAC...|0.08|0.02|0.05|0.15
+A DUI conviction requires...|An Ignition Interlock Device|A new paint job|A vertical license|Snow tires
+Which drugs can impair driving?|Illegal, prescription, and over-the-counter|Only illegal|Only prescription|None with a doctor's note
+Before driving on a new prescription, you should...|Ask a doctor or pharmacist about side effects|Double the dose|Skip reading the label|Mix it with coffee
+Can cold medicine affect your driving?|Yes|No
+Second most common drug in drivers involved in crashes?|Marijuana|Caffeine|Aspirin|Nicotine
+When mixed substances have a greater effect than either alone, it's...|A synergistic effect|A placebo effect|Tolerance|Metabolism
+Alcohol plus marijuana increases crash risk by...|24 times|2 times|5 times|100 times
+Which test does NOT measure BAC?|Field sobriety test|Breathalyzer|Blood test|Lab blood analysis
+Which have the same amount of alcohol?|12 oz beer, 5 oz wine, 1.5 oz liquor|12 oz beer, 12 oz wine, 12 oz liquor|5 oz beer, 5 oz wine, 5 oz liquor|1 beer, 3 wines, 1 shot
+Alcohol has only short-term effects.|False|True
+More young people do NOT drink than do drink.|True|False
+Legal age to buy, possess, or drink alcohol in Virginia?|21|18|19|16`,
+11:`Which are signs of an aggressive driver?|Frequent lane changes, speed, tailgating (all)|Using turn signals|Leaving space|Stopping fully
+In Virginia, can road rage and aggressive driving get you a ticket?|Yes|No
+Emotions while driving can...|Distract, raise risk-taking, cut concentration (all)|Only improve focus|Have no effect|Only affect passengers
+A key way to identify an aggressive driver?|Increased risk-taking|Using headlights|Driving a red car|Stopping at signs
+To lower stress while driving...|Leave early and allow plenty of time|Drive faster|Skip breaks|Check messages
+A distraction taking your EYES off the road is...|Visual|Manual|Cognitive|Auditory
+A distraction taking your HANDS off the wheel is...|Manual|Visual|Cognitive|Emotional
+A distraction taking your MIND off driving is...|Cognitive|Visual|Manual|Physical
+What is the only thing that helps a fatigued driver?|Rest|Loud music|Open window|Energy drink
+Circadian rhythm fatigue is caused by...|The body's natural down time|Bright sunlight|Heavy traffic|New tires
+The body's natural down times are...|12–6 AM and 1–5 PM|8–11 AM and 6–9 PM|Noon only|Only after 10 PM
+Fatigue causes...|Slow processing, impaired senses, poor judgment|Faster reactions|Better vision|Sharper decisions
+If you're fatigued while driving...|Stop the car and rest|Push through|Speed up to get home|Turn up the heat
+In Virginia, texting while driving is illegal for...|Drivers of all ages|Only under 18|Only under 21|Only truck drivers
+Biggest cause of distracted driving crashes?|Texting while driving|The radio|Passengers|Billboards
+Distracted driving is anything that...|Takes attention away from driving|Involves a passenger only|Happens at night|Uses a mirror
+Drivers who text are how many times more likely to crash?|23|3|10|50
+Which vehicle tech can distract you?|Voice controls, blind spot alerts, navigation (all)|Seat belts|Crumple zones|Tire tread
+Best time to handle distractions?|Before driving begins|At red lights|While merging|On curves
+Which is a manual distraction?|Reaching for food or a drink|Daydreaming|Looking at a billboard|Worrying
+Aggressive driving conviction: license can be suspended for a minimum of...|10 days|1 day|90 days|1 year
+Being awake 18 hours is like driving with a BAC of...|0.08|0.01|0.02|0.20
+Where should pets ride?|Secured in the back seat|On your lap|Front passenger seat|In the trunk
+Can courts pull phone records after a crash?|Yes|No
+Before a long trip you should...|Plan, leave time, take breaks, avoid heavy food (all)|Eat a huge meal|Drive without stopping|Leave at the last minute
+What alerts you when you drift off the road?|Rumble strips|Speed bumps|Crossbucks|Weave lanes`};
+
+const sv=(b,w=120,h=120)=>`<svg width="${w}" height="${h}" viewBox="0 0 120 120" role="img" aria-label="sign or road picture">${b}</svg>`;
+const light=(i,c,x='')=>sv(`<rect x="35" y="4" width="50" height="112" rx="12" fill="#222"/>${[24,60,96].map((y,n)=>`<circle cx="60" cy="${y}" r="15" fill="${n==i?c:'#555'}"/>`).join('')}${x}`);
+const road=l=>sv(`<rect width="120" height="120" rx="10" fill="#444b54"/>${l}`);
+const PIC={
+flashY:light(1,'#ffc928','<path d="M14 40l14 10M8 60h18M14 80l14-10M106 40L92 50M112 60H94M106 80L92 70" stroke="#e0a800" stroke-width="5"/>'),
+steadyY:light(1,'#ffc928'),
+arrowG:light(2,'#111','<path d="M49 96l12-11v6h11v10H61v6z" fill="#2ee67a"/>'),
+yellowline:road('<path d="M60 8v104" stroke="#ffc928" stroke-width="8" stroke-dasharray="20 14"/>'),
+whiteline:road('<path d="M60 8v104" stroke="#fff" stroke-width="8" stroke-dasharray="20 14"/>'),
+diamondlane:road('<path d="M60 20l24 40-24 40-24-40z" fill="none" stroke="#fff" stroke-width="7"/>'),
+oct:sv('<path d="M38 6h44l32 32v44l-32 32H38L6 82V38z" fill="#c1121f" stroke="#fff" stroke-width="3"/>'),
+yield:sv('<path d="M6 12h108L60 108z" fill="#fff" stroke="#c1121f" stroke-width="12" stroke-linejoin="round"/>'),
+diamond:sv('<path d="M60 4l56 56-56 56L4 60z" fill="#ffc928" stroke="#111" stroke-width="4"/>'),
+rr:sv('<circle cx="60" cy="60" r="55" fill="#ffc928" stroke="#111" stroke-width="4"/><path d="M24 24l72 72M96 24L24 96" stroke="#111" stroke-width="10"/><text x="12" y="69" font-size="26" font-weight="800">R</text><text x="89" y="69" font-size="26" font-weight="800">R</text>'),
+brown:sv('<rect x="6" y="26" width="108" height="68" rx="8" fill="#6b4226" stroke="#fff" stroke-width="3"/>'),
+blue:sv('<rect x="6" y="26" width="108" height="68" rx="8" fill="#1454a4" stroke="#fff" stroke-width="3"/>'),
+smv:sv('<path d="M60 8l56 100H4z" fill="#c1121f"/><path d="M60 34l34 62H26z" fill="#ff7a00"/>')
+};
+
+const ALL=[];
+for(const m in BANK)BANK[m].split('\n').forEach(line=>{
+ let pic=null,p=line.split('|');
+ if(p[0][0]=='@')pic=p.shift().slice(1);
+ ALL.push({m:+m,pic,q:p[0],a:p[1],o:p.slice(1),id:m+':'+(pic||'')+p[0]});
+});
+
+const $=s=>document.querySelector(s),app=$('#app');
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+let missed=new Set(load('de_missed',[])),best=load('de_best',null);
+let picked=new Set(Object.keys(MODS).map(Number)),mode='practice',count=25,S=null;
+
+function home(){
+ S=null;
+ const pool=ALL.filter(x=>picked.has(x.m));
+ app.innerHTML=`<section class="card"><div class="row" style="justify-content:space-between"><h2>1. Pick modules</h2>
+ <span class="row"><button class="btn alt" data-all="1">All</button><button class="btn alt" data-all="0">None</button></span></div>
+ <div class="mods">${Object.entries(MODS).map(([k,v])=>`<button class="chip" data-m="${k}" aria-pressed="${picked.has(+k)}"><b>Module ${k}</b><small>${v} · ${ALL.filter(x=>x.m==k).length} Qs</small></button>`).join('')}</div></section>
+ <section class="card"><h2>2. Pick a mode</h2><div class="seg">${[['practice','Practice','Instant answers'],['test','Test','Score at the end'],['cards','Flashcards','Flip and rate']].map(([k,t,d])=>`<button class="chip" data-mode="${k}" aria-pressed="${mode==k}"><b>${t}</b><small>${d}</small></button>`).join('')}</div>
+ <h2 style="margin-top:16px">3. How many?</h2><div class="seg">${[10,25,50,0].map(n=>`<button class="chip" data-n="${n}" aria-pressed="${count==n}"><b>${n||'All ('+pool.length+')'}</b></button>`).join('')}</div></section>
+ <div class="row"><button class="btn" id="go" ${pool.length?'':'disabled'}>Start studying →</button>
+ <button class="btn alt" id="redo" ${missed.size?'':'disabled'}>Review missed (${missed.size})</button></div>
+ ${best!=null?`<p style="color:var(--mute)">Best test score: ${best}%</p>`:''}`;
+}
+function start(list){
+ if(!list.length)return home();
+ S={list:list.map(x=>({...x,opts:x.o.length==2&&/^(True|Yes|False|No)$/.test(x.a)?[...x.o].sort().reverse():shuffle(x.o)})),i:0,right:0,wrong:[],pick:null,flip:false};
+ show();scrollTo(0,0);
+}
+function show(){
+ if(S.i>=S.list.length)return end();
+ const x=S.list[S.i],n=S.list.length;
+ const top=`<div class="meta"><span>Question ${S.i+1} of ${n}</span><span>Module ${x.m}: ${MODS[x.m]}</span></div><div class="bar"><i style="width:${S.i/n*100}%"></i></div>`;
+ const pic=x.pic?`<div class="pic">${PIC[x.pic]}</div>`:'';
+ let body;
+ if(mode=='cards'){
+  body=`<button class="opt flash" id="flip">${pic}<div class="q">${x.q}</div>${S.flip?`<div class="ans">${x.a}</div>`:'<small>Tap or press Space to flip</small>'}</button>
+  ${S.flip?'<div class="row"><button class="btn" data-know="1">✓ Got it</button><button class="btn alt" data-know="0">✗ Still learning</button></div>':''}`;
+ }else{
+  const done=S.pick!=null&&mode=='practice';
+  body=`${pic}<div class="q">${x.q}</div>${x.opts.map((o,k)=>`<button class="opt ${done&&o==x.a?'right':done&&k==S.pick?'wrong':''}" data-o="${k}" ${done?'disabled':''}><kbd>${k+1}</kbd><span>${o}</span></button>`).join('')}
+  ${done?`<div class="fb ${x.opts[S.pick]==x.a?'y':'n'}" role="status"><b>${x.opts[S.pick]==x.a?'✅ Correct!':'❌ Answer: '+x.a}</b></div><button class="btn" id="next">Next →</button>`:''}`;
+ }
+ app.innerHTML=`<section class="card">${top}${body}</section><button class="btn alt" id="quit">← Home</button>`;
+}
+function grade(x,ok,given){
+ if(ok){S.right++;missed.delete(x.id)}else{missed.add(x.id);S.wrong.push({...x,given})}
+ save('de_missed',[...missed]);
+}
+function answer(k){
+ const x=S.list[S.i];
+ if(mode=='cards'||S.pick!=null||!x.opts[k])return;
+ grade(x,x.opts[k]==x.a,x.opts[k]);
+ if(mode=='test'){S.i++;show()}else{S.pick=k;show()}
+}
+const next=()=>{S.i++;S.pick=null;S.flip=false;show()};
+function end(){
+ const n=S.list.length,p=Math.round(S.right/n*100);
+ if(mode=='test'&&(best==null||p>best)){best=p;save('de_best',p)}
+ const w=S.wrong;
+ app.innerHTML=`<section class="card"><p class="score">${p}%</p><p style="text-align:center">${S.right} of ${n} ${mode=='cards'?'marked “got it”':'correct'} · ${p>=90?'🏁 Road ready!':p>=80?'🟢 Passing, keep polishing.':'🟡 Keep practicing, you’ve got this.'}</p>
+ <div class="row" style="justify-content:center">${w.length?'<button class="btn" id="retry">Retry the ones I missed</button>':''}<button class="btn alt" id="quit">Home</button></div></section>
+ ${w.length?`<section class="card"><h2>Review these</h2>${w.map(x=>`<div class="miss">${x.pic?PIC[x.pic].replace(/width="120" height="120"/,'width="60" height="60"'):''}<b>${x.q}</b>${x.given?`<div style="color:var(--no)">You chose: ${x.given}</div>`:''}<div style="color:var(--ok)">Answer: ${x.a}</div></div>`).join('')}</section>`:''}`;
+ scrollTo(0,0);
+}
+app.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b||b.disabled)return;const d=b.dataset;
+ if(d.m){picked.has(+d.m)?picked.delete(+d.m):picked.add(+d.m);home()}
+ else if(d.all){picked=new Set(d.all=='1'?Object.keys(MODS).map(Number):[]);home()}
+ else if(d.mode){mode=d.mode;home()}
+ else if(d.n){count=+d.n;home()}
+ else if(b.id=='go'){const l=shuffle(ALL.filter(x=>picked.has(x.m)));start(count?l.slice(0,count):l)}
+ else if(b.id=='redo')start(shuffle(ALL.filter(x=>missed.has(x.id))));
+ else if(b.id=='retry')start(shuffle(S.wrong));
+ else if(d.o!=null)answer(+d.o);
+ else if(b.id=='next')next();
+ else if(b.id=='flip'){S.flip=!S.flip;show()}
+ else if(d.know){grade(S.list[S.i],d.know=='1');next()}
+ else if(b.id=='quit')home();
+});
+document.addEventListener('keydown',e=>{
+ if(!S||S.i>=S.list.length||e.ctrlKey||e.metaKey||e.altKey)return;
+ if(/^[1-4]$/.test(e.key))answer(e.key-1);
+ else if(e.target.tagName=='BUTTON')return;
+ else if(e.key=='Enter'&&mode=='practice'&&S.pick!=null)next();
+ else if(e.key==' '&&mode=='cards'){e.preventDefault();S.flip=!S.flip;show()}
+});
+const setTheme=t=>document.documentElement.dataset.theme=t;
+setTheme(load('de_theme',matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'));
+$('#theme').onclick=()=>{const t=document.documentElement.dataset.theme=='dark'?'light':'dark';setTheme(t);save('de_theme',t)};
+home();
+</script>
+</body>
+</html>
